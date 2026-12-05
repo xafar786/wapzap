@@ -6,6 +6,7 @@ import makeWASocket, {
   DisconnectReason,
   jidNormalizedUser,
   Browsers,
+  fetchLatestBaileysVersion,
 } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import pino from 'pino';
@@ -118,6 +119,25 @@ function onConnectError(id, err) {
   scheduleReconnect(id, 5000);
 }
 
+// WhatsApp refuses outdated WhatsApp Web versions with "405 Connection Failure",
+// and the version bundled with Baileys goes stale. Ask for the current one
+// (cached for a few hours); fall back to Baileys' own if the lookup fails.
+let waVersion = null;
+let waVersionAt = 0;
+async function currentWaVersion() {
+  if (waVersion && Date.now() - waVersionAt < 6 * 60 * 60 * 1000) return waVersion;
+  try {
+    const { version } = await fetchLatestBaileysVersion();
+    if (Array.isArray(version) && version.length === 3) {
+      waVersion = version;
+      waVersionAt = Date.now();
+    }
+  } catch {
+    /* keep the last known version, or Baileys' default */
+  }
+  return waVersion;
+}
+
 async function connect(id) {
   id = Number(id);
   if (!getAccount(id)) return;
@@ -127,8 +147,10 @@ async function connect(id) {
   s.status.qr = null;
 
   const { state, saveCreds } = await useMultiFileAuthState(authDir(id));
+  const version = await currentWaVersion();
   if (myGen !== s.generation) return;
   const sock = makeWASocket({
+    ...(version ? { version } : {}),
     auth: state,
     logger,
     browser: Browsers.appropriate('WAPZAP'),
@@ -164,6 +186,8 @@ async function connect(id) {
       s.status.state = 'connecting';
       s.status.qr = null;
       s.sock = null;
+
+      if (code === 405) waVersionAt = 0; // version rejected: look it up again next time
 
       if (code === DisconnectReason.loggedOut) {
         // Phone unlinked this device: wipe the saved session and show a fresh QR.
