@@ -30,6 +30,12 @@ export function normaliseNumber(raw, country = DEFAULT_COUNTRY) {
   };
 }
 
+// One value for a CSV file, quoted when needed.
+export function csvCell(value) {
+  const s = String(value ?? '');
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 // Returns { rows: [...], summary: {...} }. Throws an Error with a readable message
 // if the file itself is unusable (e.g. missing columns).
 export function parseContacts(csvText) {

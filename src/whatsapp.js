@@ -251,6 +251,33 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+// Which of these numbers have WhatsApp? Returns a Set. Throws if WhatsApp gave
+// no usable answer, so "unknown" is never mistaken for "not on WhatsApp".
+export async function checkNumbers(accountId, numbers) {
+  if (!isConnected(accountId)) throw new Error('WhatsApp is not connected');
+  const sock = session(accountId).sock;
+  const lookup = async (list) => {
+    const jids = list.map((n) => `${n}@s.whatsapp.net`);
+    const result = await withTimeout(sock.onWhatsApp(...jids), 30000, 'Number check');
+    if (!Array.isArray(result)) throw new Error('No answer from WhatsApp');
+    return result.filter((r) => r.exists).map((r) => r.jid.split('@')[0].split(':')[0]);
+  };
+
+  const found = new Set(await lookup(numbers));
+  const asked = new Set(numbers);
+  if ([...found].every((n) => asked.has(n))) return found;
+
+  // In a few countries (e.g. Brazil) WhatsApp answers with a differently written
+  // number. Ask about the unmatched ones singly to know which one it belongs to.
+  const matched = new Set(numbers.filter((n) => found.has(n)));
+  for (const n of numbers) {
+    if (matched.has(n)) continue;
+    await new Promise((r) => setTimeout(r, 1000));
+    if ((await lookup([n])).length) matched.add(n);
+  }
+  return matched;
+}
+
 // Sends the text and, if there is one, the attachment.
 // media: a row from src/media.js (or null for a plain text message).
 async function deliver(s, jid, text, media) {

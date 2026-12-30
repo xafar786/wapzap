@@ -48,6 +48,7 @@ function showTab(name) {
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
   if (name === 'dashboard') loadCampaigns();
   if (name === 'scraper') loadScrapes();
+  if (name === 'checker') loadChecks(); // checker.js
 }
 $$('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
@@ -79,6 +80,7 @@ async function pollAccounts() {
 
   fillAccountSelect($('#cAccount'));
   fillAccountSelect($('#eAccount'));
+  fillAccountSelect($('#kAccount'));
 
   // Only redraw the cards when something actually changed.
   const key = serverUp + '|' + accounts.map((a) => [a.id, a.label, a.state, a.qr, a.me, a.lastError].join('~')).join('|');
@@ -133,7 +135,7 @@ function fillAccountSelect(sel) {
   sel.innerHTML = html;
   sel.dataset.html = html;
   if (accounts.some((a) => String(a.id) === previous)) sel.value = previous;
-  else if (sel.id === 'cAccount') {
+  else if (sel.id !== 'eAccount') {
     // Default to the first connected account.
     const first = accounts.find((a) => a.state === 'connected') || accounts[0];
     if (first) sel.value = first.id;
@@ -559,27 +561,35 @@ $('#sDelete').addEventListener('click', (e) => {
   });
 });
 
-// Push the scraped contacts into the "New campaign" form, through the same
-// checks (validation, duplicates) as an uploaded CSV file.
+// Puts contacts into the "New campaign" form, through the same checks
+// (validation, duplicates) as an uploaded CSV file. Also used by checker.js.
+async function useContacts(text, source, campaignName) {
+  const preview = await api('/api/csv/preview', 'POST', { csv: text });
+  csvText = text;
+  csvPreview = preview;
+  $('#csvError').classList.add('hidden');
+  $('#csvName').textContent = source;
+  if (!$('#cName').value.trim()) $('#cName').value = campaignName;
+  renderCsv();
+  updateNewForm();
+  showTab('new');
+  toast(`${preview.summary.valid} contacts loaded. Now write your message.`);
+}
+
 $('#sPush').addEventListener('click', (e) =>
   run(e.target, async () => {
     const mobileOnly = $('#sMobileOnly').checked;
     const res = await fetch(`/api/scrapes/${scrape.id}/csv${mobileOnly ? '?mobileOnly=1' : ''}`);
     if (!res.ok) throw new Error('Could not load the contacts.');
     const text = await res.text();
-    const preview = await api('/api/csv/preview', 'POST', { csv: text });
-    csvText = text;
-    csvPreview = preview;
-    $('#csvError').classList.add('hidden');
-    $('#csvName').textContent = `From Maps Scraper: “${scrape.query}”`;
-    if (!$('#cName').value.trim()) $('#cName').value = scrape.query;
-    renderCsv();
-    updateNewForm();
-    showTab('new');
-    toast(`${preview.summary.valid} contacts loaded. Now write your message.`);
+    await useContacts(text, `From Maps Scraper: “${scrape.query}”`, scrape.query);
   })
 );
 
+$('#goChecker').addEventListener('click', (e) => {
+  e.preventDefault();
+  showTab('checker');
+});
 $('#goScraper').addEventListener('click', (e) => {
   e.preventDefault();
   showTab('scraper');

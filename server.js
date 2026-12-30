@@ -6,6 +6,7 @@ import { parseContacts } from './src/csv.js';
 import * as wa from './src/whatsapp.js';
 import { saveUpload, getMedia, publicMedia, deleteMediaIfUnused, cleanupOrphans, MEDIA_DIR, MAX_UPLOAD_MB } from './src/media.js';
 import * as scraper from './src/scraper.js';
+import * as checker from './src/checker.js';
 import { startScheduler, schedulerInfo, sentToday, renderMessage, localDate } from './src/scheduler.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -261,6 +262,73 @@ app.get('/api/scrapes/:id/csv', (req, res) => {
   res.type('text/csv').send(csv);
 });
 
+// ---------- number checker ----------
+
+function getCheckOr404(id) {
+  const c = checker.getCheck(id);
+  if (!c) throw new UserError('Check not found.');
+  return c;
+}
+
+app.get('/api/checks', (req, res) => {
+  res.json(checker.listChecks());
+});
+
+// The raw .xlsx or CSV file is the request body.
+app.post('/api/checks', express.raw({ type: () => true, limit: '20mb' }), async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new UserError('The file is empty.');
+  let id;
+  try {
+    id = await checker.createCheck(req.body, req.query.name);
+  } catch (err) {
+    throw new UserError(err.message);
+  }
+  res.json(checker.getCheck(id));
+});
+
+app.get('/api/checks/:id', (req, res) => {
+  const c = getCheckOr404(req.params.id);
+  const status = ['pending', 'yes', 'no', 'invalid', 'duplicate'].includes(req.query.status) ? req.query.status : null;
+  res.json({ ...c, numbers: checker.getNumbers(c.id, { status }) });
+});
+
+app.post('/api/checks/:id/start', (req, res) => {
+  const c = getCheckOr404(req.params.id);
+  const account = wa.getAccount(req.body?.accountId);
+  if (!account) throw new UserError('Choose which WhatsApp account to check with.');
+  if (!wa.isConnected(account.id)) throw new UserError(`WhatsApp account "${account.label}" is not connected.`);
+  try {
+    checker.startCheck(c.id, account.id);
+  } catch (err) {
+    throw new UserError(err.message);
+  }
+  res.json(checker.getCheck(c.id));
+});
+
+app.post('/api/checks/:id/stop', (req, res) => {
+  checker.stopCheck(getCheckOr404(req.params.id).id);
+  res.json({ ok: true });
+});
+
+app.delete('/api/checks/:id', (req, res) => {
+  const c = getCheckOr404(req.params.id);
+  try {
+    checker.deleteCheck(c.id);
+  } catch (err) {
+    throw new UserError(err.message);
+  }
+  res.json({ ok: true });
+});
+
+app.get('/api/checks/:id/csv', (req, res) => {
+  const c = getCheckOr404(req.params.id);
+  if (req.query.download === '1') {
+    const safe = c.name.replace(/\.[^.]*$/, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'numbers';
+    res.attachment(`${safe}-on-whatsapp.csv`);
+  }
+  res.type('text/csv').send(checker.checkCsv(c.id, { fallbackName: String(req.query.fallbackName ?? '').trim().slice(0, 60) }));
+});
+
 // ---------- campaigns ----------
 
 app.get('/api/campaigns', (req, res) => {
@@ -385,7 +453,7 @@ app.get('/api/campaigns/:id/contacts', (req, res) => {
 app.use((err, req, res, next) => {
   if (err instanceof UserError) return res.status(400).json({ error: err.message });
   if (err?.type === 'entity.too.large') {
-    return res.status(413).json({ error: `That file is too large (the limit is ${MAX_UPLOAD_MB} MB).` });
+    return res.status(413).json({ error: `That file is too large (the limit is ${Math.floor(err.limit / 1048576)} MB).` });
   }
   console.error(err);
   res.status(500).json({ error: err?.message || 'Something went wrong.' });

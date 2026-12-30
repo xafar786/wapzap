@@ -13,6 +13,7 @@
     <nav class="tabs">
       <button class="tab active" data-tab="connect">Accounts</button>
       <button class="tab" data-tab="scraper">Maps Scraper</button>
+      <button class="tab" data-tab="checker">Number Checker</button>
       <button class="tab" data-tab="new">New campaign</button>
       <button class="tab" data-tab="dashboard">Dashboard</button>
     </nav>
@@ -84,6 +85,62 @@
       </div>
     </section>
 
+    <!-- ================= NUMBER CHECKER ================= -->
+    <section id="tab-checker" class="page">
+      <div class="card">
+        <h2>WhatsApp Number Checker</h2>
+        <p class="muted">Upload an Excel sheet or CSV file to find out which phone numbers are on WhatsApp,
+          then start a campaign with only those. No messages are sent while checking.</p>
+        <label class="filebtn">
+          <input type="file" id="kFile" accept=".xlsx,.csv,.txt,text/csv">
+          <span>Choose Excel or CSV file</span>
+        </label>
+        <p class="muted small">The phone number column is found automatically. Only the first sheet of an Excel file is read.
+          Numbers without a country code are treated as Pakistan (+92).</p>
+        <div id="kUploadError" class="alert error hidden"></div>
+      </div>
+
+      <div id="kPanel" class="card hidden">
+        <div class="row between wrap">
+          <div class="row">
+            <select id="kSelect" aria-label="Uploaded sheet"></select>
+            <span class="badge" id="kStatus"></span>
+          </div>
+          <div class="row wrap">
+            <button class="btn danger" id="kStop">Stop</button>
+            <button class="btn primary" id="kPush"></button>
+            <a class="btn ghost" id="kDownload" href="#">Download CSV</a>
+            <button class="btn danger" id="kDelete">Delete</button>
+          </div>
+        </div>
+        <p class="muted small" id="kColumns"></p>
+
+        <div id="kStartBox" class="row wrap">
+          <select id="kAccount" aria-label="WhatsApp account to check with"></select>
+          <button class="btn primary" id="kStart"></button>
+          <span class="muted small" id="kEstimate"></span>
+        </div>
+
+        <div id="kProgressBox">
+          <div class="progress"><div class="bar" id="kBar"></div></div>
+          <div class="muted" id="kStage"></div>
+        </div>
+        <div id="kError" class="alert error hidden"></div>
+
+        <label id="kFallbackBox" class="hidden"><span id="kFallbackText"></span>
+          <input type="text" id="kFallback" value="Customer" maxlength="60"></label>
+
+        <div class="chips" id="kChips"></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Row</th><th>Name</th><th>Number in file</th><th>Checked as</th><th>WhatsApp</th></tr></thead>
+            <tbody id="kRows"></tbody>
+          </table>
+        </div>
+        <p id="kNote" class="muted small hidden"></p>
+      </div>
+    </section>
+
     <!-- ================= NEW CAMPAIGN ================= -->
     <section id="tab-new" class="page">
       <div class="card">
@@ -94,7 +151,8 @@
           <input type="file" id="csvFile" accept=".csv,text/csv">
           <span>Choose CSV file</span>
         </label>
-        <span class="muted small">or get contacts from the <a href="#" id="goScraper">Maps Scraper</a></span>
+        <span class="muted small">or get contacts from the <a href="#" id="goScraper">Maps Scraper</a>
+          or the <a href="#" id="goChecker">Number Checker</a></span>
         <div id="csvName" class="muted"></div>
         <div id="csvError" class="alert error hidden"></div>
         <div id="csvSummary" class="chips hidden"></div>
@@ -255,5 +313,6 @@
 
   <div id="toast" class="toast hidden"></div>
   <script src="app.js"></script>
+  <script src="checker.js"></script>
 </body>
 </html>

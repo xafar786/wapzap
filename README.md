@@ -17,6 +17,7 @@ WAPZAP runs entirely on your own computer. It links to your WhatsApp account the
 - **Random delay** – 30–90 seconds between messages by default; both ends are adjustable.
 - **Dashboard** – per-contact status (pending / sent / failed), progress, pause and resume, retry failed, and a "send test to my own number" button.
 - **Google Maps Scraper** – search for something like "Restaurants in Islamabad", collect names and phone numbers, and push them into a new campaign in one click.
+- **Number Checker** – upload an Excel (.xlsx) or CSV file, find out which phone numbers are on WhatsApp, and push only those into a new campaign or download them as CSV.
 - **Restart-safe** – campaigns, contacts, progress and the WhatsApp session are all stored on disk.
 
 ## Screenshots
@@ -77,7 +78,7 @@ The installed app keeps its data in `~/.local/share/wapzap`. Uninstall with `sud
 ## How to use it
 
 1. **Link an account** – on the **Accounts** tab, open WhatsApp on your phone → Settings → Linked devices → Link a device, and scan the QR code. Press **+ Add WhatsApp account** to link more numbers.
-2. **Get contacts** – upload a CSV (see [`sample-contacts.csv`](sample-contacts.csv)) or run a search in the **Maps Scraper** and press *Use contacts in a new campaign*.
+2. **Get contacts** – upload a CSV (see [`sample-contacts.csv`](sample-contacts.csv)) or run a search in the **Maps Scraper** and press *Use contacts in a new campaign*. For a sheet of unchecked numbers, use the **Number Checker** first to keep only those on WhatsApp.
 3. **Write the message** – use `{name}` where the contact's name should go, optionally add an attachment, and send a test to your own number.
 4. **Schedule** – choose which WhatsApp account sends, set the daily limit, sending window, start date and delays, then create the campaign.
 5. **Watch the dashboard** – it shows what has been sent and why the campaign is waiting (outside the window, daily limit reached, and so on).
@@ -100,6 +101,7 @@ Numbers may be written locally (`0300…`), internationally (`+92…`, `0092…`
 - A campaign sends from one account. You can move it to another account in its settings, for example if a number gets disconnected.
 - Two campaigns on the same account take turns; the daily limit applies to each campaign separately.
 - One attachment per campaign. A voice message is sent first, with the text following as a second message.
+- The Number Checker asks WhatsApp about 20 numbers at a time with a pause of 4–9 seconds in between (roughly 6–7 minutes per 1,000 numbers). Checking very large lists can still get an account restricted, so avoid using your most important number for it.
 - The Maps Scraper returns at most about 120 places per search (a Google Maps limit). Landlines are excluded from campaigns by default because they are normally not on WhatsApp.
 
 ## Project layout
@@ -110,6 +112,8 @@ src/db.js            SQLite schema and helpers
 src/whatsapp.js      WhatsApp accounts, connections and sending (Baileys)
 src/scheduler.js     Sending loop: window, daily limit, delays
 src/csv.js           CSV parsing and phone number normalisation
+src/sheet.js         Excel/CSV reading for the Number Checker
+src/checker.js       Number Checker: which numbers are on WhatsApp
 src/media.js         Attachment storage and ffmpeg conversion
 src/scraper.js       Google Maps scraper (puppeteer-core)
 public/              Frontend (plain HTML, CSS and JavaScript)

@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import { getCountries } from 'libphonenumber-js/max';
 import { db } from './db.js';
-import { normaliseNumber, DEFAULT_COUNTRY } from './csv.js';
+import { normaliseNumber, csvCell, DEFAULT_COUNTRY } from './csv.js';
 
 export const MAX_RESULTS_LIMIT = 300;
 const DETAIL_TABS = 3; // places read at the same time
@@ -288,16 +288,12 @@ export function deleteScrape(id) {
 // CSV of the usable contacts (one row per phone number), in the same
 // "name,number" shape the campaign upload expects.
 export function scrapeCsv(id, { mobileOnly = false } = {}) {
-  const cell = (v) => {
-    const s = String(v ?? '');
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   const seen = new Set();
   const lines = ['name,number,category,address,rating,website'];
   for (const p of getPlaces(id)) {
     if (!p.number || seen.has(p.number) || (mobileOnly && !p.mobile)) continue;
     seen.add(p.number);
-    lines.push([p.name, '+' + p.number, p.category, p.address, p.rating, p.website].map(cell).join(','));
+    lines.push([p.name, '+' + p.number, p.category, p.address, p.rating, p.website].map(csvCell).join(','));
   }
   return lines.join('\n') + '\n';
 }
